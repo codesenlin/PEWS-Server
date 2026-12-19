@@ -2,6 +2,7 @@ package com.xero.mcpews.command
 
 import com.google.gson.Gson
 import com.google.gson.JsonElement
+import com.xero.mcpews.MCCommandTimeoutListener
 import com.xero.mcpews.MCResponseReceiver
 
 /**
@@ -12,8 +13,9 @@ abstract class Command {
     /**
      * Common parameter delimiter
      */
-    private var mReceiver: MCResponseReceiver<*>? = null
-    private var mTag: Any? = null
+      private var mReceiver: MCResponseReceiver<*>? = null
+      private var mTimeoutListener: MCCommandTimeoutListener? = null
+      private var mTag: Any? = null
 
     /**
      * Return the response receiver bind to this command.
@@ -25,10 +27,24 @@ abstract class Command {
      * Set the response receiver to [receiver].
      * @return this Command object
      */
-    fun responseTo(receiver: MCResponseReceiver<*>?): Command {
-        mReceiver = receiver
-        return this
-    }
+      fun responseTo(receiver: MCResponseReceiver<*>?): Command {
+          mReceiver = receiver
+          return this
+      }
+
+      /**
+       * Listener notified if this command receives no response before the client timeout.
+       */
+      val timeoutListener: MCCommandTimeoutListener?
+          get() = mTimeoutListener
+
+      /**
+       * Set a timeout listener for this command.
+       */
+      fun onTimeout(listener: MCCommandTimeoutListener?): Command {
+          mTimeoutListener = listener
+          return this
+      }
 
     /**
      * Return the tag of this Command.

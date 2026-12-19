@@ -17,7 +17,12 @@ import com.xero.mcpews.frame.SubscribeBody
 import com.xero.mcpews.frame.UnknownFrame
 import com.xero.mcpews.frame.UnsubscribeBody
 import org.java_websocket.WebSocket
+import org.java_websocket.framing.CloseFrame
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * This class represents a Minecraft client, providing method to interact with remote client.
@@ -32,13 +37,28 @@ open class MCClient internal constructor(
     private var mConnection: WebSocket? = conn
     private var mListener: MCListener? = null
     private var mIsDestroyed: Boolean = false
-    private var mReceivers: MutableMap<String, MCEventReceiver<*>>? = null
-    private var mCommandSessions: MutableMap<String, Command>? = null
+      private var mReceivers: MutableMap<String, MCEventReceiver<*>>? = null
+      private var mCommandSessions: MutableMap<String, Command>? = null
+      private var mCommandTimeouts: MutableMap<String, ScheduledFuture<*>>? = null
+      private val mTimeoutScheduler: ScheduledExecutorService =
+          Executors.newSingleThreadScheduledExecutor { runnable ->
+              Thread(runnable, "PEWS-RequestTimeout").apply { isDaemon = true }
+          }
+
+      /**
+       * Command response timeout in milliseconds. Pending requests are dropped after this interval.
+       */
+      var requestTimeout: Int = 60_000
+          set(value) {
+              require(value >= 0) { "Timeout must be >= 0" }
+              field = value
+          }
 
     init {
-        mIsDestroyed = false
-        mReceivers = ConcurrentHashMap()
-        mCommandSessions = ConcurrentHashMap()
+          mIsDestroyed = false
+          mReceivers = ConcurrentHashMap()
+          mCommandSessions = ConcurrentHashMap()
+          mCommandTimeouts = ConcurrentHashMap()
         try {
             mListener = factory.create(conn)
         } catch (e: Exception) {
@@ -55,15 +75,82 @@ open class MCClient internal constructor(
     /**
      * Whether this connection negotiated the wsencrypt subprotocol.
      */
-    fun requiresEncryption(): Boolean = mConnection?.draft is WSEncrypt
+      fun requiresEncryption(): Boolean = mConnection?.draft is WSEncrypt
+
+      /**
+       * Return the underlying WebSocket connection, if still available.
+       */
+      fun getSocket(): WebSocket? = mConnection
+
+      /**
+       * Unsubscribe all currently registered event receivers.
+       */
+      fun unsubscribeFromAll() {
+          ensureAvailable()
+          val names = mReceivers?.keys?.toList() ?: return
+          for (name in names) {
+              if (mReceivers?.remove(name) != null) {
+                  mConnection?.send(Frame.fromBody(UnsubscribeBody.create(name)).toJson())
+              }
+          }
+      }
+
+      /**
+       * Close the server side of the WebSocket connection.
+       */
+      fun closeServerSide() {
+          ensureAvailable()
+          val connection = mConnection ?: return
+          if (!connection.isClosing || !connection.isClosed) {
+              connection.close(CloseFrame.NORMAL)
+          }
+      }
+
+      /**
+       * Ask the Minecraft client to close the WebSocket via `closewebsocket`.
+       */
+      fun closeClientSide() {
+          ensureAvailable()
+          sendCommand(Origin.PLAYER, "closewebsocket")
+      }
+
+      /**
+       * Unsubscribe all events, then ask the client to close the connection.
+       */
+      fun close() {
+          unsubscribeFromAll()
+          closeClientSide()
+      }
+
+      /**
+       * Alias matching PEWS-API naming.
+       */
+      fun getRequestTimeoutTime(): Int = requestTimeout
+
+      /**
+       * Alias matching PEWS-API naming.
+       */
+      fun setRequestTimeoutTime(millis: Int) {
+          requestTimeout = millis
+      }
+
+      /**
+       * Number of commands still waiting for a response.
+       */
+      val pendingCommandCount: Int
+          get() = mCommandSessions?.size ?: 0
 
     @JvmName("onDestroy")
     internal fun onDestroy() {
         if (mIsDestroyed) return
         mListener?.onDestroy(this)
-        mIsDestroyed = true
-        mServer = null
-        mConnection = null
+          mIsDestroyed = true
+          mServer = null
+          mCommandSessions?.clear()
+          mCommandTimeouts?.values?.forEach { it.cancel(false) }
+          mCommandTimeouts?.clear()
+          mTimeoutScheduler.shutdownNow()
+          mConnection = null
         mListener = null
         mReceivers = null
     }
@@ -111,9 +198,10 @@ open class MCClient internal constructor(
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun onCommandResponse(requestId: String, body: ResponseBody) {
-        val request = mCommandSessions!!.remove(requestId)!!
-        val response = request.deserializeResponse(body.originJson, gson) as CommandResponse<Command>?
+      private fun onCommandResponse(requestId: String, body: ResponseBody) {
+          val request = mCommandSessions!!.remove(requestId) ?: return
+          mCommandTimeouts!!.remove(requestId)?.cancel(false)
+          val response = request.deserializeResponse(body.originJson, gson) as CommandResponse<Command>?
         val receiver = request.responseReceiver as MCResponseReceiver<CommandResponse<Command>>?
         if (receiver == null) return
         try {
@@ -258,12 +346,37 @@ open class MCClient internal constructor(
             mConnection!!.send(Frame.fromBody(UnsubscribeBody.create(name)).toJson())
     }
 
-    private fun sendFrame(frame: Frame, command: Command? = null) {
-        if (command != null) {
-            mCommandSessions!![frame.header!!.requestId!!] = command
-        }
-        mConnection!!.send(frame.toJson())
-    }
+      private fun sendFrame(frame: Frame, command: Command? = null) {
+          val requestId = frame.header?.requestId
+          if (command != null && requestId != null) {
+              mCommandSessions!![requestId] = command
+              scheduleCommandTimeout(requestId)
+          }
+          try {
+              mConnection!!.send(frame.toJson())
+          } catch (ex: Exception) {
+              if (command != null && requestId != null) {
+                  mCommandSessions?.remove(requestId)
+                  mCommandTimeouts?.remove(requestId)?.cancel(false)
+              }
+              throw ex
+          }
+      }
+
+      private fun scheduleCommandTimeout(requestId: String) {
+          val future = mTimeoutScheduler.schedule({
+              val command = mCommandSessions?.remove(requestId) ?: return@schedule
+              mCommandTimeouts?.remove(requestId)
+              if (!mIsDestroyed) {
+                  try {
+                      command.timeoutListener?.onCommandTimeout(this, command)
+                  } catch (e: Exception) {
+                      mListener?.onException(this, e)
+                  }
+              }
+          }, requestTimeout.toLong(), TimeUnit.MILLISECONDS)
+          mCommandTimeouts!![requestId] = future
+      }
 
     companion object {
         @JvmField

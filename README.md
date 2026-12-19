@@ -146,3 +146,14 @@ PEWSServer's `Frame`/`EventBody` resolve `fromJson` reflectively and Gson relies
 - Legacy data enums in `com.xero.mcpews.mcenum`: `BlockType`, `EntityType`, `ItemType`, `DimensionType`, `EnchantType`, `FeatureType`, `GameModeType`, `GameRuleType` (Bedrock ~1.0.4 data; string block/entity names are recommended for newer versions)
 
 MyAgent's agent command support is already covered by `AgentCommand` / `AgentCommandEvent`; its chat loops, fast enchant and controller commands are application behavior and remain outside the library.
+
+## Request timeout
+
+`MCClient` tracks pending commands and drops sessions that receive no response after
+`requestTimeout` milliseconds (default 60000). Configure with `requestTimeout`,
+`setRequestTimeoutTime(millis)` / `getRequestTimeoutTime()`, and inspect
+`pendingCommandCount`. Attach a per-command callback with `Command.onTimeout(MCCommandTimeoutListener)`
+(also exposed as `timeoutListener`). Timeouts are cancelled on response and on connection close.
+
+`MCClient` also exposes PEWS-API-style connection helpers: `getSocket()`,
+`unsubscribeFromAll()`, `closeServerSide()`, `closeClientSide()` and `close()`.
