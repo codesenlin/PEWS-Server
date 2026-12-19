@@ -130,11 +130,6 @@ public static CustomEvent fromJson(JsonElement json, Gson gson) {...}
 
 4. 最后使用 `registerReceiver(CustomEvent.TYPE, myReceiver)` 订阅自定义事件。
 
-### 致谢
-
-- [jocopa3/PEWS-API](https://github.com/jocopa3/PEWS-API)
-- [LNSSPsd/MyAgent](https://github.com/LNSSPsd/MyAgent)
-
 ### Android / R8
 
 PEWSServer 的 `Frame`/`EventBody` 通过反射查找 `fromJson`，Gson 也依赖字段名。使用 R8 时请保留该包：
@@ -162,6 +157,11 @@ MyAgent 的 Agent 命令支持已由 `AgentCommand` / `AgentCommandEvent` 覆盖
 可以通过 `Command.onTimeout(MCCommandTimeoutListener)` 为单条命令挂超时回调（也暴露为 `timeoutListener`）。收到响应或连接关闭时会取消超时。
 
 `MCClient` 还提供 PEWS-API 风格的连接辅助方法：`getSocket()`、`unsubscribeFromAll()`、`closeServerSide()`、`closeClientSide()` 和 `close()`。
+
+### 致谢
+
+- [jocopa3/PEWS-API](https://github.com/jocopa3/PEWS-API)
+- [LNSSPsd/MyAgent](https://github.com/LNSSPsd/MyAgent)
 
 ## English
 
@@ -287,11 +287,6 @@ In Kotlin, declare that method in a companion object with `@JvmStatic` (for exam
 
 4. Finally, you can use `registerReceiver(CustomEvent.TYPE, myReceiver)` to subscribe the custom event.
 
-### Thanks
-
-- [jocopa3/PEWS-API](https://github.com/jocopa3/PEWS-API)
-- [LNSSPsd/MyAgent](https://github.com/LNSSPsd/MyAgent)
-
 ### Android / R8
 
 PEWSServer's `Frame`/`EventBody` resolve `fromJson` reflectively and Gson relies on field names. When consuming the jar with R8 enabled, keep the package:
@@ -323,3 +318,7 @@ MyAgent's agent command support is already covered by `AgentCommand` / `AgentCom
 `MCClient` also exposes PEWS-API-style connection helpers: `getSocket()`,
 `unsubscribeFromAll()`, `closeServerSide()`, `closeClientSide()` and `close()`.
 
+### Thanks
+
+- [jocopa3/PEWS-API](https://github.com/jocopa3/PEWS-API)
+- [LNSSPsd/MyAgent](https://github.com/LNSSPsd/MyAgent)
