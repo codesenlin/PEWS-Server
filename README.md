@@ -135,3 +135,14 @@ PEWSServer's `Frame`/`EventBody` resolve `fromJson` reflectively and Gson relies
 -keep class com.xero.mcpews.** { *; }
 -keepclassmembers class com.xero.mcpews.** { *; }
 ```
+
+## Migrated from PEWS-API
+
+- `wsencrypt` handshake (`com.microsoft.minecraft.wsencrypt`), alongside plain WebSocket
+- `CloseWebSocketCommand`, `ListCommand`, `ListDetailCommand`, `TimeSetCommand`, `TimeAddCommand`, `TimeQueryCommand`, `SetBlockCommand`, `SummonCommand`, `TestForBlockCommand`, `ExecuteCommand`
+- `ChatFormatCode` utility
+- Non-reflective `CommandParser` for `/setblock`, `/summon`, `/testforblock`, `/execute`, `/time ...`, `/list`, `/listd`, `/closewebsocket`, `/say`, `/fill`, `/enchant`, `/agent`
+- `DebugListener` (adapted to PEWSServer per-connection `MCListener`)
+- Legacy data enums in `com.xero.mcpews.mcenum`: `BlockType`, `EntityType`, `ItemType`, `DimensionType`, `EnchantType`, `FeatureType`, `GameModeType`, `GameRuleType` (Bedrock ~1.0.4 data; string block/entity names are recommended for newer versions)
+
+MyAgent's agent command support is already covered by `AgentCommand` / `AgentCommandEvent`; its chat loops, fast enchant and controller commands are application behavior and remain outside the library.

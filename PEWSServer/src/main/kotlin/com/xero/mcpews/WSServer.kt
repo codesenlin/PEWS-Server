@@ -3,6 +3,8 @@ package com.xero.mcpews
 import com.xero.mcpews.command.Command
 import com.xero.mcpews.command.Origin
 import org.java_websocket.WebSocket
+import org.java_websocket.drafts.Draft
+import org.java_websocket.drafts.Draft_6455
 import org.java_websocket.handshake.ClientHandshake
 import org.java_websocket.server.WebSocketServer
 import java.net.InetSocketAddress
@@ -13,7 +15,7 @@ import java.net.InetSocketAddress
  * commands remotely.
  * @author ProjectXero
  */
-open class WSServer(address: InetSocketAddress, factory: MCListenerFactory?) : WebSocketServer(address) {
+open class WSServer(address: InetSocketAddress, factory: MCListenerFactory?) : WebSocketServer(address, DRAFTS) {
     private val mFactory: MCListenerFactory = factory
         ?: throw IllegalArgumentException("Factory cannot be null.")
     private val mClientMap: MutableMap<WebSocket, MCClient> = HashMap()
@@ -22,6 +24,10 @@ open class WSServer(address: InetSocketAddress, factory: MCListenerFactory?) : W
     init {
         setConnectionLostTimeout(-1)
         setTcpNoDelay(true)
+    }
+
+    companion object {
+        private val DRAFTS: List<Draft> = listOf(WSEncrypt(), Draft_6455())
     }
 
     override fun onOpen(conn: WebSocket, handshake: ClientHandshake) {

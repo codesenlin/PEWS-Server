@@ -68,11 +68,12 @@ abstract class FillCommand : Command() {
                 super.oldBlockHandling = value
             }
 
-        override fun attachParams(builder: StringBuilder) {
-            super.attachParams(builder)
-            builder.append(replaceTileName).append(PARAM_DELIMITER)
-                .append(replaceDataValue)
-        }
+          override fun attachParams(builder: StringBuilder) {
+              super.attachParams(builder)
+              builder.append(PARAM_DELIMITER)
+                  .append(replaceTileName).append(PARAM_DELIMITER)
+                  .append(replaceDataValue)
+          }
 
         override val overload: String
             get() = "replace"

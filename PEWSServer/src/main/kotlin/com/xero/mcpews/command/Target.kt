@@ -16,14 +16,15 @@ class Target protected constructor() {
     }
 
     override fun toString(): String {
-        val builder = StringBuilder(mBody ?: "")
-        if (!mIsPlayerName && mCriteria.size > 0) {
-            builder.append("[")
-            for (e in mCriteria) {
-                builder.append(e.toString()).append(",")
-            }
-            builder.replace(builder.length - 2, builder.length - 1, "]")
-        }
+          val builder = StringBuilder(mBody ?: "")
+          if (!mIsPlayerName && mCriteria.size > 0) {
+              builder.append("[")
+              for ((index, e) in mCriteria.withIndex()) {
+                  if (index > 0) builder.append(",")
+                  builder.append(e.toString())
+              }
+              builder.append("]")
+          }
         return builder.toString()
     }
 

@@ -52,6 +52,11 @@ open class MCClient internal constructor(
         }
     }
 
+    /**
+     * Whether this connection negotiated the wsencrypt subprotocol.
+     */
+    fun requiresEncryption(): Boolean = mConnection?.draft is WSEncrypt
+
     @JvmName("onDestroy")
     internal fun onDestroy() {
         if (mIsDestroyed) return
