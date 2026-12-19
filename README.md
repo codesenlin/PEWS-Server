@@ -1,7 +1,61 @@
 # Websocket Server for Minecraft (Bedrock Edition)
 
+## Build
+
+Gradle multi-module Kotlin/JVM project (Kotlin 2.4.21, JVM target 8).
+
+Project layout:
+
+```text
+PEWSServer/
+├── PEWSServer/                      single module
+│   ├── build.gradle.kts
+│   └── src/
+│       ├── main/kotlin/com/xero/mcpews/       protocol core (Lite)
+│       └── extended/kotlin/com/xero/mcpews/   events and commands (Extended)
+├── demo/                            runnable Main demo
+│   ├── build.gradle.kts
+│   └── src/main/kotlin/Main.kt
+├── gradle/                          wrapper + libs.versions.toml
+├── build.gradle.kts                 shared JVM 8 / Kotlin / distribution config
+├── settings.gradle.kts
+├── gradle.properties
+├── .editorconfig
+└── README.md
+```
+
+Kotlin sources live under `src/main/kotlin` and keep the `com.xero.mcpews.*` package layout. The JVM API (including the `TYPE` fields) remains usable from Java; Kotlin properties expose the same JSON field names via `@SerializedName` where the property names differ.
+
+```bash
+./gradlew build
+./gradlew dist                       # fat jars: Lite and Extended
+./gradlew distLite                   # fat jar: only PEWSServerLite-fat.jar
+./gradlew distExtended               # fat jar: only PEWSServer-fat.jar
+./gradlew dist -Ppews.target=lite    # only Lite
+./gradlew dist -Ppews.target=extended # only Extended
+./gradlew dist -Ppews.target=both    # default: both
+```
+
+Outputs (all under `PEWSServer/build/libs/`):
+
+```text
+PEWSServerLite-fat.jar      # Lite + dependencies (fat)
+PEWSServer-fat.jar          # Extended + Lite + dependencies (fat)
+pewsserver-lite-thin.jar    # Lite thin jar
+pewsserver-extended-thin.jar # Extended + Lite thin jar (self-contained classes)
+pewsserver-thin.jar         # Extended + Lite thin jar (default module jar)
+```
+
+Run the demo:
+
+```bash
+./gradlew :demo:run
+```
+
+Dependencies are managed by Gradle (`gradle/libs.versions.toml`); the old `libs/*.jar` files are no longer used.
+
 ## How to use
-1. Import `PEWSServer-lite.jar` (You can download it in the Release page.).
+1. Import `PEWSServerLite-fat.jar` (or the thin `pewsserver-lite-thin.jar` plus Maven dependencies).
 
 2. Define you listener factory, this factory creates a listener for every WebSocket connection.
 ```java
@@ -64,6 +118,7 @@ method with the following name and signature:
 public static CustomEvent fromJson(JsonElement json, Gson gson) {...}
 ```
 otherwise, WSServer will use {@code gson.fromJson} to serialize it when receiving event with the specific name.
+In Kotlin, declare that method in a companion object with `@JvmStatic` (for example `@JvmStatic fun fromJson(json: JsonElement, gson: Gson): CustomEvent`), and override `val type: EventType get() = TYPE`.
 
 4. Finally, you can use `registerReceiver(CustomEvent.TYPE, myReceiver)` to subscribe the custom event.
 
@@ -71,3 +126,12 @@ otherwise, WSServer will use {@code gson.fromJson} to serialize it when receivin
 ## Thanks
 - [jocopa3/PEWS-API](https://github.com/jocopa3/PEWS-API)
 - [LNSSPsd/MyAgent](https://github.com/LNSSPsd/MyAgent)
+
+## Android / R8
+
+PEWSServer's `Frame`/`EventBody` resolve `fromJson` reflectively and Gson relies on field names. When consuming the jar with R8 enabled, keep the package:
+
+```proguard
+-keep class com.xero.mcpews.** { *; }
+-keepclassmembers class com.xero.mcpews.** { *; }
+```

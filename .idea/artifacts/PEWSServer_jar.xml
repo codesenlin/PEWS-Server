@@ -1,9 +1,0 @@
-<component name="ArtifactManager">
-  <artifact type="jar" name="PEWSServer:jar">
-    <output-path>$PROJECT_DIR$/out/artifacts/PEWSServer_jar</output-path>
-    <root id="archive" name="PEWSServer.jar">
-      <element id="artifact" artifact-name="PEWSServerLite:jar" />
-      <element id="module-output" name="PEWSServerExtended" />
-    </root>
-  </artifact>
-</component>
