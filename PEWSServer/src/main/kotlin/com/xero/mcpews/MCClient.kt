@@ -202,8 +202,8 @@ open class MCClient internal constructor(
           val request = mCommandSessions!!.remove(requestId) ?: return
           mCommandTimeouts!!.remove(requestId)?.cancel(false)
           val response = request.deserializeResponse(body.originJson, gson) as CommandResponse<Command>?
-        val receiver = request.responseReceiver as MCResponseReceiver<CommandResponse<Command>>?
-        if (receiver == null) return
+        val receiver =
+            request.responseReceiver as MCResponseReceiver<CommandResponse<Command>>? ?: return
         try {
             response!!.source = request
             receiver.onReceiveResponse(this, response)
@@ -323,6 +323,7 @@ open class MCClient internal constructor(
      * @deprecated Using string command is not recommend. Please use `sendCommand(Origin, Command)` instead.
      */
     @Deprecated("Using string command is not recommend. Please use sendCommand(Origin, Command) instead.")
+    @Suppress("DEPRECATION")
     fun sendCommand(
         origin: Origin,
         command: String,

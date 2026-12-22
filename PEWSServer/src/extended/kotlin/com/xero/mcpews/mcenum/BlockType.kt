@@ -415,7 +415,7 @@ enum class BlockType(
             return nameValue
         }
 
-        return subName + " " + nameValue
+        return "$subName $nameValue"
     }
 
     companion object {
