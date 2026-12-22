@@ -423,7 +423,7 @@ enum class BlockType(
         private val fromId: HashMap<Int, HashMap<Int, BlockType>> = HashMap()
 
         init {
-            for (item in values()) {
+            for (item in entries) {
                 var itemMap = fromName[item.getName()]
 
                 if (itemMap == null) {
